@@ -99,7 +99,7 @@ label.file.vid{border-style:solid;border-color:var(--line)}
 
 .clipbox[hidden]{display:none}
 /* ---------- studio mobile : aperçu en haut, frises au doigt, outils en bas ---------- */
-#mtop,#mmid,#mbar,#mctx,#sheetBack,#fxSheet,#adjSheet{display:none}
+#mtop,#mmid,#mbar,#mctx,#sheetBack,#fxSheet,#adjSheet,#expSheet,#vidSheet{display:none}
 body.mob{margin:0;padding:0!important;overflow:hidden;height:100dvh;overscroll-behavior:none}
 body.mob .app{display:flex;flex-direction:column;height:100dvh;gap:0;max-width:none;align-items:stretch;width:100vw;overflow:hidden}
 body.mob header.top,body.mob .transport,body.mob .bigrec,body.mob #againBtn,body.mob .tlwrap{display:none!important}
@@ -267,7 +267,7 @@ body.mob .toast{top:calc(58px + env(safe-area-inset-top,0px));bottom:auto;font-s
       <div class="row two"><label for="caption">Texte en haut</label><input type="text" id="caption" value="Next song ?" maxlength="40"></div>
       <label class="check"><input type="checkbox" id="showCount" checked> Compteur d'anneaux au centre</label>
       <label class="check"><input type="checkbox" id="showEnd" checked> Message de fin de vidéo</label>
-      <div class="row two"><label for="endText">Texte de fin</label><input type="text" id="endText" value="Si vous voulez un son, abonnez-vous et mettez le nom de la musique en commentaire" maxlength="140"></div>
+      <div class="row two"><label for="endText">Texte de fin</label><input type="text" id="endText" value="Next song ?" maxlength="140"></div>
     </details>
 
     <details class="adv">
