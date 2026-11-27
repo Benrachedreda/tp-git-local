@@ -135,7 +135,10 @@ body.mob aside summary{pointer-events:none;font-size:17px}
 body.mob aside summary::after{content:""}
 body.mob #sheetBack.up{display:block;position:fixed;inset:0;z-index:39;background:rgba(0,0,0,.45)}
 body.mob .msheet{position:fixed;left:0;right:0;bottom:0;z-index:40;max-height:68dvh;overflow-y:auto;background:var(--bg);border-radius:18px 18px 0 0;border-top:1px solid var(--line);padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.6)}
-body.mob #fxSheet.up,body.mob #adjSheet.up{display:block}
+body.mob #fxSheet.up,body.mob #adjSheet.up,#vidSheet.up{display:block}
+.vbtn{width:100%;font:700 17px var(--body);padding:15px 16px;border-radius:12px;border:0;cursor:pointer;color:#fff;background:linear-gradient(135deg,#ff3b5c,#ff7a45)}
+#vidSheet{position:fixed;left:0;right:0;bottom:0;z-index:40;max-height:80dvh;overflow-y:auto;background:var(--bg);border-radius:18px 18px 0 0;border-top:1px solid var(--line);padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px))}
+#sheetBack.up{display:block;position:fixed;inset:0;z-index:39;background:rgba(0,0,0,.45)}
 .msheet h3{font:600 17px var(--display);margin:4px 0 10px;display:flex;justify-content:space-between;align-items:center}
 .msheet h3 button{border:0;background:none;color:var(--muted);font-size:22px;cursor:pointer}
 .fxgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -297,6 +300,7 @@ body.mob .toast{top:calc(58px + env(safe-area-inset-top,0px));bottom:auto;font-s
 <div class="toast" id="toast" hidden></div>
 <div id="sheetBack"></div>
 <div class="msheet" id="fxSheet"><h3><span id="fxSheetT">Ajouter un effet</span><button id="fxSheetX" aria-label="Fermer">✕</button></h3><div class="fxgrid" id="fxGrid"></div><p class="hint">L'effet se place à la tête de lecture. Ensuite, tire ses bords sur la frise pour l'allonger.</p></div>
+<div class="msheet" id="vidSheet"><h3><span>Ta vidéo est prête 🎉</span><button id="vidX" aria-label="Fermer">✕</button></h3><video id="vidPrev" playsinline muted loop autoplay style="width:46%;display:block;margin:0 auto 12px;border-radius:12px;background:#000"></video><button class="vbtn" id="vidShare">📲 Enregistrer dans Photos</button><p class="hint">Dans le menu qui s'ouvre, touche « Enregistrer la vidéo » : elle va directement dans ta galerie Photos.</p><button class="btn" id="vidDl" style="width:100%;margin-top:8px">Télécharger le fichier à la place</button></div>
 <div class="msheet" id="adjSheet"><h3><span>Taille et position</span><button id="adjX" aria-label="Fermer">✕</button></h3><div id="adjBody"></div></div>
 
 <script>
@@ -790,15 +794,22 @@ function finish(){$('seek').value=0;if(playing&&playing.record)playing.record.do
 /* ---------- enregistrement vidéo ---------- */
 function startRecording(ac){
   if(!cv.captureStream||!window.MediaRecorder){toast('Ce navigateur ne sait pas enregistrer de vidéo. Essaie Chrome ou Edge.');return}
-  const stream=cv.captureStream(60),dest=ac.createMediaStreamDestination();master.connect(dest);dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
-  const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
-  const mime=types.find(t=>MediaRecorder.isTypeSupported(t))||'';const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:12e6}:{});const chunks=[];
-  const Rr={rec,done:false,cancelled:false};playing.record=Rr;rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  rec.onstop=()=>{try{master.disconnect(dest)}catch(e){}if(!Rr.done||Rr.cancelled){status('Enregistrement arrêté.');return}
-    const ext=mime.includes('mp4')?'mp4':'webm';lastBlob=new Blob(chunks,{type:mime||'video/webm'});lastName='anneaux-en-rythme.'+ext;$('againBtn').hidden=false;
+  const touch=matchMedia('(pointer:coarse)').matches;let stream,rec,mime='';const chunks=[];
+  try{stream=cv.captureStream(touch?30:60);const dest=ac.createMediaStreamDestination();master.connect(dest);playing.dest=dest;dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+    const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+    mime=types.find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}})||'';
+    try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:touch?6e6:12e6}:{})}catch(e){rec=new MediaRecorder(stream);mime=rec.mimeType||''}}
+  catch(e){toast('Enregistrement impossible sur ce navigateur ('+(e&&e.message||e)+')');stop(true);return}
+  const Rr={rec,done:false,cancelled:false,dest:playing.dest};playing.record=Rr;rec.onerror=e=>{toast('Erreur d’enregistrement : '+((e.error&&e.error.message)||'inconnue'))};rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  rec.onstop=()=>{try{master.disconnect(Rr.dest)}catch(e){}if(!Rr.done||Rr.cancelled){status('Enregistrement arrêté.');return}
+    if(!mime)mime=rec.mimeType||(chunks[0]&&chunks[0].type)||'video/mp4';const ext=mime.includes('mp4')?'mp4':'webm';lastBlob=new Blob(chunks,{type:mime.split(';')[0]});lastName='anneaux-en-rythme.'+ext;$('againBtn').hidden=false;
     status('Vidéo prête ('+(lastBlob.size/1e6).toFixed(1)+' Mo, '+ext.toUpperCase()+').');saveVideo()};
   rec.start(250)}
+function canShareVid(){try{const f=new File([lastBlob],lastName,{type:lastBlob.type||'video/mp4'});return !!(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia('(pointer:coarse)').matches)}catch(e){return false}}
+async function shareVideo(){const f=new File([lastBlob],lastName,{type:lastBlob.type||'video/mp4'});try{await navigator.share({files:[f]});closeSheets()}catch(e){if(e&&e.name==='AbortError')return;toast('Partage impossible, téléchargement à la place');dlVideo()}}
+function dlVideo(){const a=document.createElement('a');a.href=URL.createObjectURL(lastBlob);a.download=lastName;document.body.appendChild(a);a.click();a.remove();toast('Vidéo téléchargée (app Fichiers)')}
 async function saveVideo(){if(!lastBlob)return;
+  if(!(window.claude&&window.claude.use)&&canShareVid()){closeSheets();$('vidSheet').classList.add('up');sheetBack.classList.add('up');const u=URL.createObjectURL(lastBlob);const v=$('vidPrev');if(v.src)URL.revokeObjectURL(v.src);v.src=u;return}
   try{const d=window.claude&&window.claude.use?await window.claude.use('downloads'):null;if(d){await d.save({filename:lastName,data:lastBlob});toast('Vidéo enregistrée');return}}
   catch(e){if(e&&e.code==='declined'){toast('Téléchargement annulé. Tu peux réessayer.');return}if(e&&e.code==='rate_limited'){toast('Patiente un instant puis réessaie.');return}}
   const a=document.createElement('a');a.href=URL.createObjectURL(lastBlob);a.download=lastName;document.body.appendChild(a);a.click();a.remove();toast('Vidéo enregistrée')}
@@ -952,9 +963,9 @@ fxPickRender();fxUI();
 let MOB=false;const mq=matchMedia('(max-width:760px)');const SECN={'Musique':'musique','Thème':'theme','Sourd / clair':'son','Effets et photos':'effets','Anneaux':'anneaux','Texte':'texte','Paramètres avancés':'avance'};
 document.querySelectorAll('aside details').forEach(d=>{const k=SECN[d.querySelector('summary').textContent.trim()];if(k)d.dataset.sec=k});
 const sheetBack=$('sheetBack');
-function closeSheets(){$('aside')?.classList?.remove('up');document.querySelector('aside').classList.remove('up');$('fxSheet').classList.remove('up');$('adjSheet').classList.remove('up');sheetBack.classList.remove('up')}
+function closeSheets(){$('aside')?.classList?.remove('up');document.querySelector('aside').classList.remove('up');$('fxSheet').classList.remove('up');$('adjSheet').classList.remove('up');$('vidSheet').classList.remove('up');sheetBack.classList.remove('up')}
 function openSec(k){closeSheets();const A=document.querySelector('aside');A.querySelectorAll('details').forEach(d=>{const on=d.dataset.sec===k;d.classList.toggle('cur',on);if(on)d.open=true});A.scrollTop=0;A.classList.add('up');sheetBack.classList.add('up')}
-sheetBack.onclick=closeSheets;$('fxSheetX').onclick=closeSheets;$('adjX').onclick=closeSheets;
+sheetBack.onclick=closeSheets;$('vidX').onclick=closeSheets;$('vidShare').onclick=shareVideo;$('vidDl').onclick=dlVideo;$('fxSheetX').onclick=closeSheets;$('adjX').onclick=closeSheets;
 document.querySelectorAll('#mbar [data-sec]').forEach(b=>b.onclick=()=>openSec(b.dataset.sec));
 function setMob(){MOB=mq.matches;document.body.classList.toggle('mob',MOB);if(MOB){$('adjBody').append($('clipBox'))}else{closeSheets();document.querySelector('.fxbar').after($('clipBox'))}mSize();mSync()}
 mq.addEventListener?mq.addEventListener('change',setMob):mq.addListener(setMob);
